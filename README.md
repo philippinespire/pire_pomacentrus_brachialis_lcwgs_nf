@@ -1,2 +1,76 @@
 # pire_pomacentrus_brachialis_lcwgs_nf
-Run Nextflow on P. bracialis Pand population
+Nextflow pipelines run on Pba PGal. Start from Jem Baldisimo's work on [pire_pomacentrus_brachialis_lcwgs](https://github.com/philippinespire/pire_pomacentrus_brachialis_lcwgs). Goal is to see if the new pipelines address the jagged SFS.
+
+
+## nf-trim-generode
+
+### Set up and run
+Copy over the base Nextflow files from a local copy (alternatively, could have cloned them from GitHub):
+```
+rsync -a --exclude='work/' --exclude='results/' --exclude='data' --exclude='.nextflow/' --exclude='.nextflow.log*' /archive/carpenterlab/pire/mpinsky/pire_corythoichthys_haematopterus_lcwgs_nf/nf-trim-generode/ nf-trim-generode/
+cd nf-trim-generode
+cp /archive/carpenterlab/pire/mpinsky/pire_corythoichthys_haematopterus_lcwgs_nf/.gitignore /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf
+```
+
+Create symlinks to the fastq files from Jem's analysis:
+```
+mkdir data
+mkdir data/symlinks
+ln -s /archive/carpenterlab/pire/pire_pomacentrus_brachialis_lcwgs/GenErode_Pba_20k/historical/Verde/*fq.gz ./data/symlinks
+ln -s /archive/carpenterlab/pire/pire_pomacentrus_brachialis_lcwgs/2nd_sequencing_run/fq_raw/Pba-CVer_*.fq.gz ./data/symlinks
+```
+
+Create `samplesheet.csv` from the symlinks:
+```
+bash
+(echo "sample,era"; ls ./data/symlinks/*fq.gz | xargs -n1 basename | cut -d "_" -f1,2,3 | uniq | awk '{
+    type = substr($0, 5, 1)
+    if (type == "A") 
+        print $0 ",historical"
+    else if (type == "C") 
+        print $0 ",modern"
+    else 
+        print $0 ",modern"
+}') > ./inputfiles/samplesheet.csv
+```
+
+Get a newly available reference genome from Iridian:
+```
+mkdir /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/data
+cd ../data
+wget https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/049/176/895/GCA_049176895.1_ASM4917689v1/GCA_049176895.1_ASM4917689v1_genomic.fna.gz 
+gunzip GCA_049176895.1_ASM4917689v1_genomic.fna.gz
+```
+
+Trim it to >20kb, make dictionary, and index it:
+```
+salloc
+module load container_env seqtk
+crun.seqtk seqtk seq -L 20000 GCA_049176895.1_ASM4917689v1_genomic.fna > GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
+module unload container_env seqtk
+module load container_env samtools/1.19
+crun.samtools samtools dict GCA_049176895.1_ASM4917689v1_genomic_20kb.fna -o GCA_049176895.1_ASM4917689v1_genomic_20kb.dict
+crun.samtools samtools faidx GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
+module unload container_env samtools/1.19
+module load container_env bwa
+crun bwa index GCA_049176895.1_ASM4917689v1_genomic_20kb.fna # this part is slow
+exit
+```
+
+How big is it?
+```
+bash
+awk '!/^>/ {sum += length($0)} END {print sum}' GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
+```
+800,330,223 bp = 800 Mb
+
+Update `main.nf` to use this reference and point to the symlinks folder. Modified its `resolve_reads` function to look for `_1.fq.gz` and `_2.fq.gz`.
+
+Run the pipeline:
+```
+tmux new -s nextflowpba
+cd /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/nf-trim-generode
+module load container_env nextflow
+bash # loads my local miniconda environment
+nextflow run main.nf -profile wahab -resume
+```
