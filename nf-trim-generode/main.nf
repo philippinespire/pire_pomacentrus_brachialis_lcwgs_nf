@@ -12,9 +12,11 @@ params.samples_file = "${projectDir}/inputfiles/fastq_filenames.txt" // Legacy w
 params.indir        = "${projectDir}/data/symlinks" // Directory where raw FASTQ files are expected.
 params.outdir       = "${projectDir}/results" // Directory where all output files will be written.
 params.reference    = "/archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/data/GCA_049176895.1_ASM4917689v1_genomic_20kb.fna" // Path to reference genome FASTA file.
+params.repeat_bed_file     = "${projectDir}/data/reference/<reference>.repma.bed" // input exclusion bed file of repeats and CpG sites for downstream ANGSD analyses. Only used if params.run_repeatmasking is set to false.
+params.exclude_bed  = null // Optional BED file for paralogs or other regions to exclude, eg, from nf-paralog output
 params.reference_prefix         = params.reference.tokenize('/').last().replaceAll(/\.(fa|fasta|fna)$/, '') // Extracts base name of reference.
 params.historical_era           = "historical"
-params.historical_mapper        = "aln" // Default starting point for historical read mapping ("aln" or "mem")
+params.historical_mapper        = "mem" // Default starting point for historical read mapping ("aln" or "mem"). Mem is much faster. Aln is better for short reads <45 bp.
 params.run_repeatmasking        = true // Whether to run RepeatModeler and RepeatMasker on the reference genome (true/false). If false, it needs an input bed file of repeats and CpG sites for downstream ANGSD analyses.
 params.run_historical_fastqc    = true // Whether to run fastqc (quality assessment) on the historical reads 
 params.run_historical_mapdamage = true // Whether to run mapdamage assessment and bam rescaling on the historical reads
@@ -28,13 +30,15 @@ params.bam_q        = 25 // Mapping quality threshold.
 params.trimlength   = 85 // Default fallback trim length if no historical reads map successfully
 
 def resolve_reads = { String sample_id ->
-    def r1 = file("${params.indir}/${sample_id}_1.fq.gz")
-    def r2 = file("${params.indir}/${sample_id}_2.fq.gz")
+    // Search for R1 files with common extensions (.fastq.gz, .fq.gz, _001.fastq.gz, etc.)
+    def r1_files = file("${params.indir}/${sample_id}{_R1,_1}{,.fastq.gz,.fq.gz}").sort()
+    def r2_files = file("${params.indir}/${sample_id}{_R2,_2}{,.fastq.gz,.fq.gz}").sort()
 
-    if( !r1.exists() ) error "R1 file not found for ${sample_id}: ${r1}"
-    if( !r2.exists() ) error "R2 file not found for ${sample_id}: ${r2}"
+    // Validate that files were found
+    if (!r1_files) error "R1 file not found for ${sample_id} in ${params.indir}"
+    if (!r2_files) error "R2 file not found for ${sample_id} in ${params.indir}"
 
-    return [r1, r2]
+    return [r1_files[0], r2_files[0]]
 }
 
 def samplesheet_file = file(params.samplesheet)
@@ -196,6 +200,33 @@ process REPEAT_MASKER {
     """
 }
 
+process COMBINE_BEDS {
+    tag "Combining mask & exclude BEDs"
+    label 'process_low'
+    publishDir "${params.outdir}/data/reference", mode: 'copy'
+
+    input:
+    path base_bed
+    path exclude_bed
+
+    output:
+    path "${params.reference_prefix}.combined_exclusions.bed", emit: merged_bed
+
+    script:
+    """
+    cat ${base_bed} ${exclude_bed} | sort -k1,1 -k2,2n > temp_sorted.bed
+
+    # Fast native custom merge line replacing bedtools merge
+    awk 'OFS="\\t" { \
+        if (NR==1) {chr=\$1; start=\$2; end=\$3; next} \
+        if (\$1==chr && \$2<=end) { if (\$3>end) end=\$3 } \
+        else { print chr, start, end; chr=\$1; start=\$2; end=\$3 } \
+    } END { if (NR>0) print chr, start, end }' temp_sorted.bed > ${params.reference_prefix}.combined_exclusions.bed
+
+    rm temp_sorted.bed
+    """
+}
+
 process PREP_REFERENCE_REPEAT {
     publishDir "${params.outdir}/data/reference", mode: 'copy'
     module 'angsd/0.940'
@@ -263,8 +294,8 @@ process FASTP_MERGED {
     output:
     tuple val(sample_id), path("${sample_id}_trimmed_merged.fastq.gz"), emit: merged
     tuple val(sample_id), path("${sample_id}_R1_unmerged.fq.gz"), path("${sample_id}_R2_unmerged.fq.gz"), emit: unmerged
-    path "*.json"
-    path "*.html"
+    path "*.json", emit: json
+    path "*.html", emit: html
 
     script:
     """
@@ -590,6 +621,114 @@ process AMBER {
     """
 }
 
+process CALCULATE_SAMPLE_STATS {
+    tag "$sample_id"
+    publishDir "${params.outdir}/stats/individual", mode: 'copy'
+
+    input:
+    tuple val(sample_id), val(era), path(bam), path(bai), path(fastp_json)
+    path bed_file
+
+    output:
+    path "${sample_id}.stats_line.tsv", emit: sample_stats
+
+    script:
+    """
+    # 1. Total Seqs extracted directly from fastp json report
+    total_seqs=\$(python3 -c "import json; data=json.load(open('${fastp_json}')); print(data['summary']['before_filtering']['total_reads'])" 2>/dev/null || echo "0")
+
+    # 2. Total Mapped, Unique, MQ25 Reads
+    total_mapped=\$(samtools view -c -F 4 ${bam})
+    total_uniq=\$(samtools view -c -F 1028 ${bam})
+    total_MQ25=\$(samtools view -c -q 25 ${bam})
+
+    # 3. Calculate Endogenous, Complexity, and GRR
+    endogenous=\$(awk -v m="\$total_mapped" -v s="\$total_seqs" 'BEGIN {if (s>0) printf "%.5f", m/s; else print "0"}')
+    complexity=\$(awk -v u="\$total_uniq" -v m="\$total_mapped" 'BEGIN {if (m>0) printf "%.5f", u/m; else print "0"}')
+    grr=\$(awk -v mq="\$total_MQ25" -v s="\$total_seqs" 'BEGIN {if (s>0) printf "%.5f", mq/s; else print "0"}')
+
+    # 4. Total Coverage across target BED
+    total_cov=\$(samtools depth -a -q 30 -Q 25 -b ${bed_file} ${bam} | awk '{sum+=\$3} END {if (NR>0) print sum/NR; else print "0"}')
+
+    # 5. Read length metrics (min, max, median, mean) replacing calculate.awk
+    read_stats=\$(samtools view -q 25 ${bam} | awk '{print length(\$10)}' | awk '
+        { sum+=\$1; nums[NR]=\$1 }
+        END {
+            if (NR == 0) { print "0 0 0 0"; exit }
+            asort(nums)
+            med = (NR % 2 == 0) ? (nums[NR/2] + nums[(NR/2)+1])/2 : nums[int(NR/2)+1]
+            print nums[1], nums[NR], med, sum/NR
+        }')
+
+    # Output formatted line with sample ID and era header
+    echo -e "${sample_id}\\t${era}\\t\${total_seqs}\\t\${total_mapped}\\t\${total_uniq}\\t\${total_MQ25}\\t\${endogenous}\\t\${complexity}\\t\${grr}\\t\${total_cov}\\t\${read_stats}" > ${sample_id}.stats_line.tsv
+    """
+}
+
+process CONTIG_DEPTH_QC {
+    tag "Genome Contig QC"
+    publishDir "${params.outdir}/stats", mode: 'copy'
+
+    input:
+    path bams
+    path bais
+    path bed_file
+
+    output:
+    path "contig_depth_summary.tsv", emit: contig_stats
+
+    script:
+    """
+    samtools depth -a -q 30 -Q 25 -b ${bed_file} ${bams} | awk '
+        {
+            sum[\$1] += \$3
+            count[\$1]++
+        }
+        END {
+            for (c in sum) {
+                print c "\t" (count[c] > 0 ? sum[c]/count[c] : 0)
+            }
+        }' > contig_depth_summary.tsv
+    """
+}
+
+process GENERATE_QC_REPORTS_AND_PLOTS {
+    tag "Generate Summary Reports"
+    label 'process_low'
+    publishDir "${params.outdir}/summary_reports", mode: 'copy'
+
+    input:
+    path stats_files
+    path contig_stats
+    path amber_files
+    path mapdamage_files
+
+    output:
+    path "individual_sequencing_summary_table.csv"
+    path "*.pdf"
+
+    script:
+    def rcmd = task.ext.rscript ?: 'Rscript' // allow nextflow.config to override Rscript path if needed (eg, with crun Rscript)
+    """
+    # 1. Header row for master sequencing stats table
+    echo -e "sample\tera\ttotal_seqs\ttotal_mapped\ttotal_uniq\ttotal_MQ25\tendogenous\tcomplexity\tgrr\ttotal_cov\tread_min\tread_max\tread_median\tread_mean" > master_sequencing_stats.tsv
+    cat ${stats_files} >> master_sequencing_stats.tsv
+
+    # 2. Stage AMBER and mapDamage output directories
+    mkdir -p amber_dir mapd_dir
+    cp ${amber_files} amber_dir/ 2>/dev/null || true
+    cp ${mapdamage_files} mapd_dir/ 2>/dev/null || true
+
+    # 3. Execute R Visualization pipeline
+    ${rcmd} ${projectDir}/scripts/plot_qc_summary.R \
+        master_sequencing_stats.tsv \
+        ${contig_stats} \
+        amber_dir \
+        mapd_dir \
+        .
+    """
+}
+
 workflow MODERN_PIPELINE {
     // this takes raw reads as input
     take:
@@ -642,13 +781,17 @@ workflow MODERN_PIPELINE {
     BAM_QC(modern_indexed, trim_length_ch, bed_ch)
 
     // 10. Optional AMBER analysis
+    amber_out = Channel.empty()
     if (params.run_modern_amber) {
         AMBER_PREP(modern_indexed, ref_bundle_ch)
         AMBER(AMBER_PREP.out)
+        amber_out = AMBER.out.map { id, pdf, txt -> txt }
     }
 
     emit:
-    indexed = modern_indexed
+    indexed    = modern_indexed
+    fastp_json = modern_fastp.json
+    amber      = amber_out
 }
 
 workflow HISTORICAL_PIPELINE {
@@ -681,20 +824,26 @@ workflow HISTORICAL_PIPELINE {
 
     // 4. Optional MapDamage rescaling
     historical_rescaled = Channel.empty()
+    mapdamage_stats_out = Channel.empty()
     if (params.run_historical_mapdamage) {
         historical_mapdamage = MAPDAMAGE(historical_indexed, ref_bundle_ch)
         historical_rescaled = historical_mapdamage.rescaled_indexed
+        mapdamage_stats_out = historical_mapdamage.stats
     }
 
     // 5. Optional AMBER analysis
+    amber_out = Channel.empty()
     if (params.run_historical_amber) {
         AMBER_PREP(historical_indexed, ref_bundle_ch)
         AMBER(AMBER_PREP.out)
+        amber_out = AMBER.out.map { id, pdf, txt -> txt }
     }
 
     emit:
     indexed = historical_indexed
     rescaled = historical_rescaled
+    amber           = amber_out
+    mapdamage_stats = mapdamage_stats_out
 }
 
 workflow {
@@ -718,24 +867,37 @@ workflow {
     pass1_mapper_ch = Channel.value(params.historical_mapper)
 
     // 1. Conduct optional repeat modeling, repeat-masking and CpG site filtering on the reference genome
-    bed_ch = Channel.empty()
+    raw_mask_bed_ch = Channel.empty()
+
     if (params.run_repeatmasking) {
         // repeat modeling, masking, and CpG site extraction
         modeler_output = REPEAT_MODELER(fasta_ref_ch) // resource-intensive step, may require high RAM and CPU
         cpg_output     = EXTRACT_CPG(fasta_ref_ch)        
         masking_output = REPEAT_MASKER(fasta_ref_ch, modeler_output.model_library, cpg_output.cpg_bed)
-        bed_ch = masking_output.mask_bed 
-        regions_ch  = masking_output.regions // not used?
+        raw_mask_bed_ch = masking_output.mask_bed 
     } else {
         // Ensure the manual BED file exists before proceeding
-        bed_file_obj = file(params.bed_file)
+        bed_file_obj = file(params.repeat_bed_file)
         if ( !bed_file_obj.exists() ) {
-            error "params.run_repeatmasking is false, but the required manual BED file was not found at: ${params.bed_file}"
+            error "params.run_repeatmasking is false, but the required manual BED file was not found at: ${params.repeat_bed_file}"
         }
 
         // If repeatmasking is skipped, use the provided bed file for downstream analyses
-        bed_ch = Channel.fromPath(params.bed_file, checkIfExists: true).first()
+        raw_mask_bed_ch = Channel.fromPath(params.repeat_bed_file, checkIfExists: true).first()
     }
+
+    // Combine with optional paralog / custom exclusion BED file if specified
+    if (params.exclude_bed) {
+        exclude_file_obj = file(params.exclude_bed)
+        if ( !exclude_file_obj.exists() ) {
+            error "params.exclude_bed was specified, but file was not found at: ${params.exclude_bed}"
+        }
+        exclude_bed_ch = Channel.fromPath(params.exclude_bed, checkIfExists: true).first()
+        bed_ch = COMBINE_BEDS(raw_mask_bed_ch, exclude_bed_ch).merged_bed
+    } else {
+        bed_ch = raw_mask_bed_ch
+    }
+
     // then prepare the reference for downstream ANGSD analyses
     PREP_REFERENCE_REPEAT(fasta_ref_ch, ref_fai_ch, bed_ch)
 
@@ -804,4 +966,45 @@ workflow {
     // 7. Sub-pipelines execution to produce indexed bams and optional rescaled bams for historical samples
     modern_pipeline = MODERN_PIPELINE(modern_samples_ch, trim_length_ch, mapper_ch, ref_bundle_ch, bed_ch)
     historical_pipeline = HISTORICAL_PIPELINE(final_hist_bwa_merged, final_hist_bwa_unmerged, ref_bundle_ch, trim_length_ch, bed_ch)
+
+    // ------------------------------------------------------------------
+    // Aggregate QC, Metrics & Plot Generation
+    // ------------------------------------------------------------------
+    
+    // Channel preparation for all BAMs and their associated FASTP metadata
+    all_bams_ch = modern_pipeline.indexed.map { id, bam, bai -> tuple(id, 'modern', bam, bai) }
+        .mix(historical_pipeline.indexed.map { id, bam, bai -> tuple(id, 'historical', bam, bai) })
+
+    // Link fastp JSON stats files back to samples
+    fastp_jsons_ch = historical_fastp.json
+        .mix(modern_pipeline.fastp_json)
+        .map { json -> tuple(json.baseName.replaceAll(/_fastp_report/, ''), json) }
+
+    sample_qc_input_ch = all_bams_ch
+        .map { id, era, bam, bai -> tuple(id, era, bam, bai) }
+        .join(fastp_jsons_ch) // tuple(sample_id, era, bam, bai, fastp_json)
+
+    // Calculate individual stats
+    indiv_stats_ch = CALCULATE_SAMPLE_STATS(sample_qc_input_ch, bed_ch)
+
+    // Calculate contig depth stats
+    all_bam_files = all_bams_ch.map { id, era, bam, bai -> bam }.collect()
+    all_bai_files = all_bams_ch.map { id, era, bam, bai -> bai }.collect()
+    contig_stats_ch = CONTIG_DEPTH_QC(all_bam_files, all_bai_files, bed_ch)
+
+    // Gather all AMBER and MapDamage output stats files
+    amber_stats_ch = modern_pipeline.amber
+        .mix(historical_pipeline.amber)
+        .collect()
+
+    mapdamage_stats_ch = historical_pipeline.mapdamage_stats.collect()
+
+    // Generate final plots and summary tables
+    GENERATE_QC_REPORTS_AND_PLOTS(
+        indiv_stats_ch.collect(),
+        contig_stats_ch,
+        amber_stats_ch,
+        mapdamage_stats_ch
+    )
+
 }

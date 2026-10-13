@@ -12,19 +12,62 @@ cd nf-trim-generode
 cp /archive/carpenterlab/pire/mpinsky/pire_corythoichthys_haematopterus_lcwgs_nf/.gitignore /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf
 ```
 
-Create symlinks to the fastq files from Jem's analysis:
+Create symlinks to the fastq files from Jem's analysis (e.g., Pba-AGal_001-Ex1-8G-lcwgs_L1_1.fq.gz) and rename them appropriately (e.g., `<sampleID>_<extraction>_<index>-<lane>_R1.fq.gz`):
 ```
 mkdir data
 mkdir data/symlinks
-ln -s /archive/carpenterlab/pire/pire_pomacentrus_brachialis_lcwgs/GenErode_Pba_20k/historical/Verde/*fq.gz ./data/symlinks
-ln -s /archive/carpenterlab/pire/pire_pomacentrus_brachialis_lcwgs/2nd_sequencing_run/fq_raw/Pba-CVer_*.fq.gz ./data/symlinks
+bash
+
+# historical files
+for f in /archive/carpenterlab/pire/pire_pomacentrus_brachialis_lcwgs/GenErode_Pba_20k/historical/Verde/*.fq.gz; do
+    [ -e "$f" ] || continue
+
+    if [[ "$f" =~ Pba-([^-]+)_([0-9]+)-([^-]+)-([^-]+)-lcwgs_(L[0-9]+)_([12])\.fq\.gz ]]; then
+        lot="${BASH_REMATCH[1]}"
+        sample_num="${BASH_REMATCH[2]}"
+        extraction="${BASH_REMATCH[3]}"
+        index_tag="${BASH_REMATCH[4]}"
+        lane="${BASH_REMATCH[5]}"   
+        read_pair="${BASH_REMATCH[6]}"
+
+        # Constructed name without hyphens or lane tags
+        new_name="Pba${lot}${sample_num}_${extraction}_${index_tag}-${lane}_R${read_pair}.fq.gz"
+
+        # Resolve full path to prevent broken links
+        target_path="$(readlink -f "$f")"
+
+        ln -sf "${target_path}" "data/symlinks/${new_name}"
+    fi
+done
+
+# modern reads
+for f in /archive/carpenterlab/pire/pire_pomacentrus_brachialis_lcwgs/2nd_sequencing_run/fq_raw/Pba-CVer_*.fq.gz; do
+    [ -e "$f" ] || continue
+
+    if [[ "$f" =~ Pba-([^-]+)_([0-9]+)-([^-]+)-([^-]+)-lcwgs_(L[0-9]+)_([12])\.fq\.gz ]]; then
+        lot="${BASH_REMATCH[1]}"
+        sample_num="${BASH_REMATCH[2]}"
+        extraction="${BASH_REMATCH[3]}"
+        index_tag="${BASH_REMATCH[4]}"
+        lane="${BASH_REMATCH[5]}"   
+        read_pair="${BASH_REMATCH[6]}"
+
+        # Constructed name without hyphens or lane tags
+        new_name="Pba${lot}${sample_num}_${extraction}_${index_tag}-${lane}_R${read_pair}.fq.gz"
+
+        # Resolve full path to prevent broken links
+        target_path="$(readlink -f "$f")"
+
+        ln -sf "${target_path}" "data/symlinks/${new_name}"
+    fi
+done
 ```
 
-Create `samplesheet.csv` from the symlinks:
+Create `samplesheet.csv` from the symlinks using the 4th filename character (e.g, PbaAGal) to determine era:
 ```
 bash
 (echo "sample,era"; ls ./data/symlinks/*fq.gz | xargs -n1 basename | cut -d "_" -f1,2,3 | uniq | awk '{
-    type = substr($0, 5, 1)
+    type = substr($0, 4, 1)
     if (type == "A") 
         print $0 ",historical"
     else if (type == "C") 
@@ -68,7 +111,7 @@ Update `main.nf` to use this reference and point to the symlinks folder. Modifie
 
 Run the pipeline:
 ```
-tmux new -s nextflowpba
+tmux new -s nftrimpba
 cd /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/nf-trim-generode
 module load container_env nextflow
 bash # loads my local miniconda environment

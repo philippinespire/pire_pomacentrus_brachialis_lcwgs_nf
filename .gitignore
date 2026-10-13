@@ -103,3 +103,6 @@ conda_cache/
 # Ignore large_data inside the un-ignored results folder
 nf-pipelines/nf-angsd-selection/results/large_data/
 nf-pipelines/nf-paralog/results/large_data/
+
+# Special handling for nf-trim-generode input (small files)
+!**/nf-trim-generode/inputfiles/*.csv
