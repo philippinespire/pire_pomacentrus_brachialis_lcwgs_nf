@@ -117,3 +117,13 @@ module load container_env nextflow
 bash # loads my local miniconda environment
 nextflow run main.nf -profile wahab -resume
 ```
+
+### Summary plots
+![Amber mismatch](nf-trim-generode/results/summary_reports/amber_mismatch_frequencies.png)
+![Mapdamage mismatch](nf-trim-generode/results/summary_reports/mapdamage_overlay.png)
+![Amber read lengths](nf-trim-generode/results/summary_reports/amber_read_length_distribution.png)
+![depth by contig](nf-trim-generode/results/summary_reports/depth_by_contig_histogram.png)
+![depth by individual](nf-trim-generode/results/summary_reports/depth_by_individual_histogram.png)
+![individual summaries](nf-trim-generode/results/summary_reports/individual_summary_metrics_boxplots.png)
+
+One of the contigs (JBMEBG010827366.1) has unusually high coverage (131x) in the modern samples. Contig JBMEBG010000037.1 has very low modern coverage and 0 historical coverage.

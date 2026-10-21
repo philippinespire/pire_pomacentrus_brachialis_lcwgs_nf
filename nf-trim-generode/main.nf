@@ -629,6 +629,7 @@ process CALCULATE_SAMPLE_STATS {
 
     # 5. Read length metrics (min, max, median, mean)
     read_stats=\$(samtools view -q 25 ${bam} | awk '{print length(\$10)}' | awk '
+        BEGIN { OFS="\\t" }
         { sum+=\$1; nums[NR]=\$1 }
         END {
             if (NR == 0) { print "0 0 0 0"; exit }
@@ -687,7 +688,8 @@ process GENERATE_QC_REPORTS_AND_PLOTS {
 
     output:
     path "individual_sequencing_summary_table.csv"
-    path "*.pdf"
+    path "contig_depth_summary.tsv"
+    path "*.png"
 
     script:
     def rcmd = task.ext.rscript ?: 'Rscript' // allow nextflow.config to override Rscript path if needed (eg, with crun Rscript)
