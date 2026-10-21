@@ -1,0 +1,11 @@
+2026-10-15 18:34:08,163	INFO	main: Started with the command: /opt/mapdamage2/bin/mapDamage -i PbaAMar010.merged.L93.realn.bam -r GCA_049176895.1_ASM4917689v1_genomic_20kb.fna -d mapd_output --rescale --merge-reference-sequences --length 150
+2026-10-16 00:31:54,072	DEBUG	main: BAM read in 21469.211596 seconds
+2026-10-16 00:32:06,187	INFO	mapdamage.rscript: Performing Bayesian estimates
+2026-10-16 00:32:06,188	DEBUG	mapdamage.rscript: Call: Rscript /opt/mapdamage2/lib/python3.7/site-packages/mapdamage/Rscripts/stats/runGeneral.R --args 30 10000 10 50000 0 0 1 1 0 0 1 12 mapd_output/ /opt/mapdamage2/lib/python3.7/site-packages/mapdamage/Rscripts/stats/ mapd_output/Stats_out 0 0 0 mapd_output/acgt_ratio.csv 0 0
+2026-10-16 00:39:17,468	DEBUG	mapdamage.rscript: Bayesian estimates completed in 431.279237 seconds
+2026-10-16 00:39:17,468	INFO	mapdamage.rescale: Rescaling BAM: 'PbaAMar010.merged.L93.realn.bam' -> 'mapd_output/PbaAMar010.merged.L93.realn.rescaled.bam'
+2026-10-16 00:39:25,967	WARNING	mapdamage.rescale: Warning! Assuming the pairs are non-overlapping, facing inwards and correctly paired.
+2026-10-16 01:38:44,944	WARNING	mapdamage.rescale: Number of non-rescaled reads due to improper pairing:  279036
+2026-10-16 01:38:44,982	DEBUG	mapdamage.rescale: Rescaling completed in 3567.513131 seconds
+2026-10-16 01:38:44,983	INFO	main: Successful run
+2026-10-16 01:38:44,983	DEBUG	main: Run completed in 25480.122213 seconds
