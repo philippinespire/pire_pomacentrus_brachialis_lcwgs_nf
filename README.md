@@ -4,6 +4,37 @@ Nextflow pipelines run on Pba PGal. Start from Jem Baldisimo's work on [pire_pom
 
 ## nf-trim-generode
 
+### Get new reference genome
+Get a newly available reference genome from Iridian:
+```
+mkdir /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/data
+cd ../data
+wget https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/049/176/895/GCA_049176895.1_ASM4917689v1/GCA_049176895.1_ASM4917689v1_genomic.fna.gz 
+gunzip GCA_049176895.1_ASM4917689v1_genomic.fna.gz
+```
+
+Trim it to >20kb, make dictionary, and index it:
+```
+salloc
+module load container_env seqtk
+crun.seqtk seqtk seq -L 20000 GCA_049176895.1_ASM4917689v1_genomic.fna > GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
+module unload container_env seqtk
+module load container_env samtools/1.19
+crun.samtools samtools dict GCA_049176895.1_ASM4917689v1_genomic_20kb.fna -o GCA_049176895.1_ASM4917689v1_genomic_20kb.dict
+crun.samtools samtools faidx GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
+module unload container_env samtools/1.19
+module load container_env bwa
+crun bwa index GCA_049176895.1_ASM4917689v1_genomic_20kb.fna # this part is slow
+exit
+```
+
+How big is it?
+```
+bash
+awk '!/^>/ {sum += length($0)} END {print sum}' GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
+```
+800,330,223 bp = 800 Mb
+
 ### Set up and run
 Copy over the base Nextflow files from a local copy (alternatively, could have cloned them from GitHub):
 ```
@@ -77,37 +108,7 @@ bash
 }') > ./inputfiles/samplesheet.csv
 ```
 
-Get a newly available reference genome from Iridian:
-```
-mkdir /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/data
-cd ../data
-wget https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/049/176/895/GCA_049176895.1_ASM4917689v1/GCA_049176895.1_ASM4917689v1_genomic.fna.gz 
-gunzip GCA_049176895.1_ASM4917689v1_genomic.fna.gz
-```
-
-Trim it to >20kb, make dictionary, and index it:
-```
-salloc
-module load container_env seqtk
-crun.seqtk seqtk seq -L 20000 GCA_049176895.1_ASM4917689v1_genomic.fna > GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
-module unload container_env seqtk
-module load container_env samtools/1.19
-crun.samtools samtools dict GCA_049176895.1_ASM4917689v1_genomic_20kb.fna -o GCA_049176895.1_ASM4917689v1_genomic_20kb.dict
-crun.samtools samtools faidx GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
-module unload container_env samtools/1.19
-module load container_env bwa
-crun bwa index GCA_049176895.1_ASM4917689v1_genomic_20kb.fna # this part is slow
-exit
-```
-
-How big is it?
-```
-bash
-awk '!/^>/ {sum += length($0)} END {print sum}' GCA_049176895.1_ASM4917689v1_genomic_20kb.fna
-```
-800,330,223 bp = 800 Mb
-
-Update `main.nf` to use this reference and point to the symlinks folder. Modified its `resolve_reads` function to look for `_1.fq.gz` and `_2.fq.gz`.
+Update `main.nf` to use the new reference and point to the symlinks folder. Modified its `resolve_reads` function to look for `_1.fq.gz` and `_2.fq.gz`.
 
 Run the pipeline:
 ```
@@ -127,3 +128,32 @@ nextflow run main.nf -profile wahab -resume
 ![individual summaries](nf-trim-generode/results/summary_reports/individual_summary_metrics_boxplots.png)
 
 One of the contigs (JBMEBG010827366.1) has unusually high coverage (131x) in the modern samples. Contig JBMEBG010000037.1 has very low modern coverage and 0 historical coverage.
+
+## nf-angsd-selection
+### Set up and run
+Copy over the base Nextflow files from a local copy (alternatively, could have cloned them from GitHub):
+```
+rsync -a /archive/carpenterlab/pire/mpinsky/nf-pipelines/nf-angsd-selection/ nf-angsd-selection/
+cd nf-angsd-selection
+```
+
+Extract contigs from the reference:
+```
+awk '/^>/ {sub(/^>/, ""); print $1}' /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/data/GCA_049176895.1_ASM4917689v1_genomic_20kb.fna > inputfiles/contig_list.txt
+```
+Manually remove the contig with unusually high modern coverage (JBMEBG010827366.1) and the contig with very low/no coverage (JBMEBG010000037.1).
+
+Make the samplesheet with a custom script:
+```
+bash scripts/make_samplesheet_from_bam.sh
+```
+
+Many modern individuals have low depth. Drop `min_ind_frac` to 0.5. Set to use the new reference and the repeat-masking from `nf-trim-generode`.
+
+Run in:
+```
+tmux new -s pbaangsel
+bash
+module load container_env nextflow/23.10.1
+nextflow run main.nf -profile wahab -resume
+```
