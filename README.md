@@ -159,9 +159,9 @@ nextflow run main.nf -profile wahab -resume
 ```
 
 ### QA/QC plots
-The output from the pipeline looks good:
+The site frequency spectra from the pipeline look good:
 
-![sfs](nf-angsd-selection/results/fst/sfs_summary_neutral_snps.png)
+![sfs](nf-angsd-selection/results/fst/sfs_summary_all_datasets.png)
 
 ### Selection
 A few dozen loci across the genome are flagged as being putatively under selection:
@@ -171,21 +171,22 @@ In total, 163 SNPs are excluded ([here](nf-angsd-selection/results/selection/ite
 
 This leaves (results [here](nf-angsd-selection/results/sites/site_counts.tsv)):
 ```
+site_set	count
 all_callable	4546898
 all_snps	444529
-selected_loci	0
-callable_neutral	4546898
-snps_neutral	444529
+selected_loci	163
+callable_neutral	4546735
+snps_neutral	444366
 snps_pruned	144442
-snps_pruned_neutral	144442
+snps_pruned_neutral	144319
 ```
 
 ### Sliding window FST
-Some regions have very high divergence through time:
+Some regions have very high divergence through time (from all SNPs):
 
-![temporal fst sliding window](nf-angsd-selection/results/fst/PGal_fst_manhattan.png)
+![temporal fst sliding window](nf-angsd-selection/results/fst/PGal_all_snps_fst_manhattan.png)
 
-Weighted FST is [0.019](nf-angsd-selection/results/fst/PGal_hist_vs_mod.global_fst.txt).
+Weighted FST is [0.018](nf-angsd-selection/results/fst/PGal_neutral_hist_vs_mod.global_fst.txt), which is lower than all SNPs at [0.021](nf-angsd-selection/results/fst/PGal_all_snps_hist_vs_mod.global_fst.txt) and the same as all pruned SNPs at [0.019](nf-angsd-selection/results/fst/PGal_snps_pruned_hist_vs_mod.global_fst.txt).
 
 ### Structure
 In the [PCA](nf-angsd-selection/results/PCAngsd/Pba.pcangsd.plot.pdf), pcangsd picked K=2, which means only the first PC is significant. Five individuals load strongly on PC1.
@@ -193,6 +194,12 @@ In the [PCA](nf-angsd-selection/results/PCAngsd/Pba.pcangsd.plot.pdf), pcangsd p
 The [admixuture plot](nf-angsd-selection/results/PCAngsd/Pba.admixture.pdf) separates out AGal011, AGal013, AGal014, AGal016, AGal019, and Agal020.
 
 ### Diversity
-Diversity declined through time at neutral loci:
+Diversity declined through time at neutral, LD-pruned loci:
 
-![pi through time](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal.png)
+![pi through time neutral](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_neutral.png)
+
+Same for all SNPs:
+![pi through time all](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_all_snps.png)
+
+and for LD-pruned loci (prior to removing putatively non-neutral SNPs):
+![pi through time ldpruned](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_snps_pruned.png)

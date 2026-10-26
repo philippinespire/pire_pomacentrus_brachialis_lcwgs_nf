@@ -37,7 +37,17 @@ process PREPARE_SITE_SETS {
     fi
 
     if [ -f "${chisq_results}" ] && [ -s "${chisq_results}" ]; then
-        awk -v fdr="${params.fdr_cutoff}" 'NR>1 && \$NF <= fdr {print \$1"\t"\$2}' ${chisq_results} > selected_loci.pos
+        awk -v fdr="${params.fdr_cutoff}" '
+            NR==1 {
+                for (i=1; i<=NF; i++) {
+                    if (\$i ~ /chisq_fdr\$/) fdr_col=i
+                }
+                next
+            }
+            fdr_col && \$fdr_col != "NA" && (\$fdr_col+0) <= fdr {
+                print \$1"\t"\$2
+            }
+        ' ${chisq_results} > selected_loci.pos
     else
         touch selected_loci.pos
     fi
