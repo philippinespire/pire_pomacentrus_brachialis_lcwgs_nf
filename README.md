@@ -157,3 +157,42 @@ bash
 module load container_env nextflow/23.10.1
 nextflow run main.nf -profile wahab -resume
 ```
+
+### QA/QC plots
+The output from the pipeline looks good:
+
+![sfs](nf-angsd-selection/results/fst/sfs_summary_neutral_snps.png)
+
+### Selection
+A few dozen loci across the genome are flagged as being putatively under selection:
+![chisq selection manhattan plot](nf-angsd-selection/results/selection/chisq_manhattan_PGal_final.png).
+
+In total, 163 SNPs are excluded ([here](nf-angsd-selection/results/selection/iteration_summary.tsv)) and Ne = 833 [824, 842] ([here](nf-angsd-selection/results/selection/ne_bootstrap.tsv)).
+
+This leaves (results [here](nf-angsd-selection/results/sites/site_counts.tsv)):
+```
+all_callable	4546898
+all_snps	444529
+selected_loci	0
+callable_neutral	4546898
+snps_neutral	444529
+snps_pruned	144442
+snps_pruned_neutral	144442
+```
+
+### Sliding window FST
+Some regions have very high divergence through time:
+
+![temporal fst sliding window](nf-angsd-selection/results/fst/PGal_fst_manhattan.png)
+
+Weighted FST is [0.019](nf-angsd-selection/results/fst/PGal_hist_vs_mod.global_fst.txt).
+
+### Structure
+In the [PCA](nf-angsd-selection/results/PCAngsd/Pba.pcangsd.plot.pdf), pcangsd picked K=2, which means only the first PC is significant. Five individuals load strongly on PC1.
+
+The [admixuture plot](nf-angsd-selection/results/PCAngsd/Pba.admixture.pdf) separates out AGal011, AGal013, AGal014, AGal016, AGal019, and Agal020.
+
+### Diversity
+Diversity declined through time at neutral loci:
+
+![pi through time](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal.png)
