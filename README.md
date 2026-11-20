@@ -112,7 +112,7 @@ Update `main.nf` to use the new reference and point to the symlinks folder. Modi
 
 Run the pipeline:
 ```
-tmux new -s nftrimpba
+tmux new -s pbatrimgen
 cd /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/nf-trim-generode
 module load container_env nextflow
 bash # loads my local miniconda environment
