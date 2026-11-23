@@ -1,6 +1,22 @@
 # pire_pomacentrus_brachialis_lcwgs_nf
 Nextflow pipelines run on Pba PGal. Start from Jem Baldisimo's work on [pire_pomacentrus_brachialis_lcwgs](https://github.com/philippinespire/pire_pomacentrus_brachialis_lcwgs). Goal is to see if the new pipelines address the jagged SFS.
 
+Note August 2025 discussion on Slack about mislabeling in Pba. Not yet clear how this affect sample sames in this project.
+
+| Individual_ID	| seq_id |
+| ---- | ---- |
+| Pba-AGal_001	| Pba-AGal_001-Ex1-8G-lcwgs-1-2 |
+| Pba-AGal_002	| Pba-AGal_001-Ex1-8H-lcwgs-1-2 |
+| Pba-AGal_003	| Pba-AGal_002-Ex1-9A-lcwgs-1-2 |
+| Pba-AGal_004	| Pba-AGal_003-Ex1-9B-lcwgs-1-2 |
+| Pba-AGal_005	| Pba-AGal_004-Ex1-10G-lcwgs-1-2 |
+| Pba-AGal_006	| Pba-AGal_005-Ex1-9D-lcwgs-1-2 |
+| Pba-AGal_007	| Pba-AGal_006-Ex1-9E-lcwgs-1-2 |
+| Pba-AGal_008	| Pba-AGal_007-Ex1-9F-lcwgs-1-2 |
+| Pba-AGal_009	| Pba-AGal_008-Ex1-9G-lcwgs-1-2 |
+| Pba-AGal_010	| Pba-AGal_009-Ex1-9H-lcwgs-1-2 |
+| Pba-AGal_011	| Pba-AGal_010-Ex1-10A-lcwgs-1-2 |
+| Pba-AGal_012	| Pba-AGal_011-Ex1-10B-lcwgs-1-2 |
 
 ## nf-trim-generode
 
@@ -126,6 +142,7 @@ nextflow run main.nf -profile wahab -resume
 ![depth by contig](nf-trim-generode/results/summary_reports/depth_by_contig_histogram.png)
 ![depth by individual](nf-trim-generode/results/summary_reports/depth_by_individual_histogram.png)
 ![individual summaries](nf-trim-generode/results/summary_reports/individual_summary_metrics_boxplots.png)
+![genome mask](nf-trim-generode/results/summary_reports/genome_masking_manhattan.png)
 
 One of the contigs (JBMEBG010827366.1) has unusually high coverage (131x) in the modern samples. Contig JBMEBG010000037.1 has very low modern coverage and 0 historical coverage.
 
@@ -154,6 +171,7 @@ Run in:
 ```
 tmux new -s pbaangsel
 bash
+cd /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/nf-angsd-selection
 module load container_env nextflow/23.10.1
 nextflow run main.nf -profile wahab -resume
 ```
