@@ -182,42 +182,47 @@ The site frequency spectra from the pipeline look good:
 ![sfs](nf-angsd-selection/results/fst/sfs_summary_all_datasets.png)
 
 ### Selection
-A few dozen loci across the genome are flagged as being putatively under selection:
+A couple dozen loci across the genome are flagged as being putatively under selection:
 ![chisq selection manhattan plot](nf-angsd-selection/results/selection/chisq_manhattan_PGal_final.png).
 
-In total, 163 SNPs are excluded ([here](nf-angsd-selection/results/selection/iteration_summary.tsv)) and Ne = 833 [824, 842] ([here](nf-angsd-selection/results/selection/ne_bootstrap.tsv)).
+In total, 20 SNPs are excluded ([here](nf-angsd-selection/results/selection/iteration_summary.tsv)) and Ne = 792 [778, 806] ([here](nf-angsd-selection/results/selection/ne_bootstrap.tsv)).
 
 This leaves (results [here](nf-angsd-selection/results/sites/site_counts.tsv)):
 ```
-site_set	count
-all_callable	4546898
-all_snps	444529
-selected_loci	163
-callable_neutral	4546735
-snps_neutral	444366
-snps_pruned	144442
-snps_pruned_neutral	144319
+all_callable	3444890
+all_snps	164425
+selected_loci	20
+callable_neutral	3444870
+snps_neutral	164405
+snps_pruned	74163
+snps_pruned_neutral	74149
 ```
 
+### QC plots
+QC plots. Reference allele frequencies aren't obviously different between Albatross and modern samples. Strand bias is strangely high for the modern samples. The heterozygosity vs. depth plot show low diversity in low-depth modern individuals, as expected from strand bias.
+![qc plots](nf-angsd-selection/results/qc_bias/qc_bias_plots.png)
+![het vs depth](nf-angsd-selection/results/qc_bias/ind_het_vs_depth.png)
+
+
 ### Sliding window FST
-Some regions have very high divergence through time (from all SNPs):
+Some regions have very high (0.6) divergence through time (from all SNPs):
+![temporal fst sliding window](nf-angsd-selection/results/fst/PGal_all_callable_fst_manhattan.png)
 
-![temporal fst sliding window](nf-angsd-selection/results/fst/PGal_all_snps_fst_manhattan.png)
+Less but still highly diverged regions with the putatively neutral set of loci:
+![neutral temporal fst sliding window](nf-angsd-selection/results/fst/PGal_callable_neutral_fst_manhattan.png)
 
-Weighted FST is [0.018](nf-angsd-selection/results/fst/PGal_neutral_hist_vs_mod.global_fst.txt), which is lower than all SNPs at [0.021](nf-angsd-selection/results/fst/PGal_all_snps_hist_vs_mod.global_fst.txt) and the same as all pruned SNPs at [0.019](nf-angsd-selection/results/fst/PGal_snps_pruned_hist_vs_mod.global_fst.txt).
+
+Weighted FST is [0.0207](nf-angsd-selection/results/fst/PGal_callable_neutral_hist_vs_mod.global_fst.txt), which is very slightly lower thans all SNPs at [0.0209](nf-angsd-selection/results/fst/PGal_all_callable_hist_vs_mod.global_fst.txt).
 
 ### Structure
-In the [PCA](nf-angsd-selection/results/PCAngsd/Pba.pcangsd.plot.pdf), pcangsd picked K=2, which means only the first PC is significant. Five individuals load strongly on PC1.
+In the [PCA](nf-angsd-selection/results/PCAngsd/Pba.pcangsd.plot.png), pcangsd picked K=2, which means only the first PC is significant. Five individuals load strongly on PC1. These are putatively neutral, LD-pruned loci.
 
-The [admixuture plot](nf-angsd-selection/results/PCAngsd/Pba.admixture.pdf) separates out AGal011, AGal013, AGal014, AGal016, AGal019, and Agal020.
+The [admixuture plot](nf-angsd-selection/results/PCAngsd/Pba.admixture.png) separates out AGal011, AGal013, AGal014, AGal016, AGal019, and Agal020.
 
 ### Diversity
-Diversity declined through time at neutral, LD-pruned loci:
+Diversity declined through time at putatively neutral loci (no LD pruning here):
 
-![pi through time neutral](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_neutral.png)
+![pi through time neutral](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_callable_neutral.png)
 
 Same for all SNPs:
-![pi through time all](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_all_snps.png)
-
-and for LD-pruned loci (prior to removing putatively non-neutral SNPs):
-![pi through time ldpruned](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_snps_pruned.png)
+![pi through time all](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_all_callable.png)

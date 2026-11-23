@@ -20,6 +20,7 @@ process PREPARE_SITE_SETS {
     path "site_counts.tsv"              , emit: summary
 
     // Pre-bundled 3-element tuples [pos, bin, idx] for realSFS
+    tuple path("all_callable.pos"), path("all_callable.pos.bin"), path("all_callable.pos.idx"), emit: all_callable_bundle
     tuple path("callable_neutral.pos"), path("callable_neutral.pos.bin"), path("callable_neutral.pos.idx"), emit: callable_neutral_bundle
     tuple path("all_snps.pos"), path("all_snps.pos.bin"), path("all_snps.pos.idx"), emit: all_snps_bundle
     tuple path("snps_pruned.pos"), path("snps_pruned.pos.bin"), path("snps_pruned.pos.idx"), emit: snps_pruned_bundle
@@ -36,16 +37,22 @@ process PREPARE_SITE_SETS {
         cp all_snps.pos snps_pruned.pos
     fi
 
+    # Identify selected loci using FDR-corrected chi-squared (in any population) and CMH tests
     if [ -f "${chisq_results}" ] && [ -s "${chisq_results}" ]; then
         awk -v fdr="${params.fdr_cutoff}" '
             NR==1 {
                 for (i=1; i<=NF; i++) {
-                    if (\$i ~ /chisq_fdr\$/) fdr_col=i
+                    if (\$i ~ /(_chisq_fdr|^cmh_fdr)\$/) fdr_cols[i]=1
                 }
                 next
             }
-            fdr_col && \$fdr_col != "NA" && (\$fdr_col+0) <= fdr {
-                print \$1"\t"\$2
+            {
+                for (i in fdr_cols) {
+                    if (\$i != "NA" && (\$i+0) < fdr) {
+                        print \$1"\t"\$2
+                        next
+                    }
+                }
             }
         ' ${chisq_results} > selected_loci.pos
     else
@@ -63,6 +70,7 @@ process PREPARE_SITE_SETS {
     fi
 
     # Index position lists for realSFS site filtering
+    angsd sites index all_callable.pos
     angsd sites index callable_neutral.pos
     angsd sites index snps_pruned_neutral.pos
     angsd sites index all_snps.pos
