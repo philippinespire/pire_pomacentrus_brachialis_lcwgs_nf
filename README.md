@@ -181,6 +181,11 @@ The site frequency spectra from the pipeline look good:
 
 ![sfs](nf-angsd-selection/results/fst/sfs_summary_all_datasets.png)
 
+QC plots. Reference allele frequencies aren't obviously different between Albatross and modern samples. Strand bias is strangely high for the modern samples. The heterozygosity vs. depth plot show low diversity in low-depth modern individuals, as expected from strand bias.
+![qc plots](nf-angsd-selection/results/qc_bias/qc_bias_plots.png)
+![het vs depth](nf-angsd-selection/results/qc_bias/ind_het_vs_depth.png)
+
+
 ### Selection
 A couple dozen loci across the genome are flagged as being putatively under selection:
 ![chisq selection manhattan plot](nf-angsd-selection/results/selection/chisq_manhattan_PGal_final.png).
@@ -197,11 +202,6 @@ snps_neutral	164405
 snps_pruned	74163
 snps_pruned_neutral	74149
 ```
-
-### QC plots
-QC plots. Reference allele frequencies aren't obviously different between Albatross and modern samples. Strand bias is strangely high for the modern samples. The heterozygosity vs. depth plot show low diversity in low-depth modern individuals, as expected from strand bias.
-![qc plots](nf-angsd-selection/results/qc_bias/qc_bias_plots.png)
-![het vs depth](nf-angsd-selection/results/qc_bias/ind_het_vs_depth.png)
 
 
 ### Sliding window FST
@@ -226,3 +226,83 @@ Diversity declined through time at putatively neutral loci (no LD pruning here):
 
 Same for all SNPs:
 ![pi through time all](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_all_callable.png)
+
+
+## nf-angsd-selection without 6 outlier individuals
+### Set up and run
+Make a new samplesheet:
+```
+cp inputfiles/samplesheet.csv inputfiles/samplesheet_wout6.csv
+```
+Manually removed AGal011, AGal013, AGal014, AGal016, AGal019, Agal020 from `samplesheet_wout6.csv`. Now 72 instead of 78 individuals.
+
+Run in:
+```
+tmux a -t pbaangsel
+nextflow run main.nf \
+  -profile wahab \
+  -work-dir work_wout6 \
+  --samplesheet /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/nf-angsd-selection/inputfiles/samplesheet_wout6.csv \
+  --outdir /archive/carpenterlab/pire/mpinsky/pire_pomacentrus_brachialis_lcwgs_nf/nf-angsd-selection/results_wout6
+```
+(As a pre-flight test, append `-preview` to check that all is going to work as expected). Ran in 2.5 hrs.
+
+### QA/QC plots
+The site frequency spectra from the pipeline has odd spikes at ~0.2 and ~0.33:
+
+![sfs](nf-angsd-selection/results_wout6/fst/sfs_summary_all_datasets.png)
+
+QC plots. Reference allele frequencies aren't obviously different between Albatross and modern samples. Strand bias is strangely high for the modern samples. The heterozygosity vs. depth plot show low diversity in low-depth modern individuals, as expected from strand bias.
+![qc plots](nf-angsd-selection/results_wout6/qc_bias/qc_bias_plots.png)
+![het vs depth](nf-angsd-selection/results_wout6/qc_bias/ind_het_vs_depth.png)
+
+### Selection
+A couple dozen loci across the genome are flagged as being putatively under selection:
+![chisq selection manhattan plot](nf-angsd-selection/results_wout6/selection/chisq_manhattan_PGal_final.png).
+
+In total, 22 SNPs are excluded ([here](nf-angsd-selection/results_wout6/selection/iteration_summary.tsv)) and Ne = 790 [775, 804] ([here](nf-angsd-selection/results_wout6/selection/ne_bootstrap.tsv)).
+
+This leaves (results [here](nf-angsd-selection/results_wout6/sites/site_counts.tsv)):
+```
+site_set	count
+all_callable	3441151
+all_snps	147416
+selected_loci	22
+callable_neutral	3441129
+snps_neutral	147394
+snps_pruned	64609
+snps_pruned_neutral	64598
+```
+
+
+### Sliding window FST
+Some regions have very high (0.6) divergence through time (from all SNPs):
+![temporal fst sliding window](nf-angsd-selection/results_wout6/fst/PGal_all_callable_fst_manhattan.png)
+
+Less but still highly diverged (0.3) regions with the putatively neutral set of loci:
+![neutral temporal fst sliding window](nf-angsd-selection/results_wout6/fst/PGal_callable_neutral_fst_manhattan.png)
+
+
+Weighted FST at callable neutral loci is [0.0215](nf-angsd-selection/results_wout6/fst/PGal_callable_neutral_hist_vs_mod.global_fst.txt), which is very slightly lower than all SNPs at [0.0217](nf-angsd-selection/results_wout6/fst/PGal_all_callable_hist_vs_mod.global_fst.txt).
+
+### Structure
+In the PCA, pcangsd picked K=2, which means only the first PC is significant. Individuals are spread along PC1 without strong groups. These are putatively neutral, LD-pruned loci:
+![PCA](nf-angsd-selection/results_wout6/PCAngsd/Pba.pcangsd.plot.png)
+
+The admixture plot separates out historical vs. modern weakly:
+![admixture plot](nf-angsd-selection/results_wout6/PCAngsd/Pba.admixture.png)
+
+### Diversity
+Pi declined through time at putatively neutral loci (no LD pruning here):
+
+![pi through time neutral](nf-angsd-selection/results_wout6/diversity/pi_historic_vs_modern_PGal_callable_neutral.png)
+
+Same for all SNPs:
+![pi through time all](nf-angsd-selection/results_wout6/diversity/pi_historic_vs_modern_PGal_all_callable.png)
+
+Watterson's theta declined through time at putatively neutral loci (no LD pruning here):
+
+![tW through time neutral](nf-angsd-selection/results_wout6/diversity/tW_historic_vs_modern_PGal_callable_neutral.png)
+
+Same for all SNPs:
+![tW through time all](nf-angsd-selection/results_wout6/diversity/tW_historic_vs_modern_PGal_all_callable.png)
