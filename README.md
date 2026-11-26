@@ -220,13 +220,19 @@ In the [PCA](nf-angsd-selection/results/PCAngsd/Pba.pcangsd.plot.png), pcangsd p
 The [admixuture plot](nf-angsd-selection/results/PCAngsd/Pba.admixture.png) separates out AGal011, AGal013, AGal014, AGal016, AGal019, and Agal020.
 
 ### Diversity
-Diversity declined through time at putatively neutral loci (no LD pruning here):
+Pi declined through time at putatively neutral loci (no LD pruning here):
 
 ![pi through time neutral](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_callable_neutral.png)
 
 Same for all SNPs:
 ![pi through time all](nf-angsd-selection/results/diversity/pi_historic_vs_modern_PGal_all_callable.png)
 
+tW declined through time at putatively neutral loci (no LD pruning here):
+
+![tW through time neutral](nf-angsd-selection/results/diversity/tW_historic_vs_modern_PGal_callable_neutral.png)
+
+Same for all SNPs:
+![tW through time all](nf-angsd-selection/results/diversity/tW_historic_vs_modern_PGal_all_callable.png)
 
 ## nf-angsd-selection without 6 outlier individuals
 ### Set up and run
