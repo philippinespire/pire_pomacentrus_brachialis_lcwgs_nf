@@ -1,7 +1,7 @@
 # pire_pomacentrus_brachialis_lcwgs_nf
-Nextflow pipelines run on Pba PGal. Start from Jem Baldisimo's work on [pire_pomacentrus_brachialis_lcwgs](https://github.com/philippinespire/pire_pomacentrus_brachialis_lcwgs). Goal is to see if the new pipelines address the jagged SFS.
+Nextflow pipelines run on Pba PGal. Start from Jem Baldisimo's work on [pire_pomacentrus_brachialis_lcwgs](https://github.com/philippinespire/pire_pomacentrus_brachialis_lcwgs). Also see [doi:10.5281/zenodo.21422209](https://doi.org/10.5281/zenodo.21422209).
 
-Note August 2025 discussion on Slack about mislabeling in Pba. Not yet clear how this affect sample sames in this project.
+Note August 2025 discussion on Slack about mislabeling in Pba. 
 
 | Individual_ID	| seq_id |
 | ---- | ---- |
@@ -181,7 +181,7 @@ The site frequency spectra from the pipeline look good:
 
 ![sfs](nf-angsd-selection/results/fst/sfs_summary_all_datasets.png)
 
-QC plots. Reference allele frequencies aren't obviously different between Albatross and modern samples. Strand bias is strangely high for the modern samples. The heterozygosity vs. depth plot show low diversity in low-depth modern individuals, as expected from strand bias.
+QC plots. Reference allele frequencies aren't obviously different between Albatross and modern samples. Strand bias is high for the modern samples. The heterozygosity vs. depth plot show low diversity in low-depth modern individuals, as expected from strand bias.
 ![qc plots](nf-angsd-selection/results/qc_bias/qc_bias_plots.png)
 ![het vs depth](nf-angsd-selection/results/qc_bias/ind_het_vs_depth.png)
 
@@ -235,6 +235,8 @@ Same for all SNPs:
 ![tW through time all](nf-angsd-selection/results/diversity/tW_historic_vs_modern_PGal_all_callable.png)
 
 ## nf-angsd-selection without 6 outlier individuals
+This was not used for the publication.
+
 ### Set up and run
 Make a new samplesheet:
 ```
