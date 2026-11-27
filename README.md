@@ -234,6 +234,12 @@ tW declined through time at putatively neutral loci (no LD pruning here):
 Same for all SNPs:
 ![tW through time all](nf-angsd-selection/results/diversity/tW_historic_vs_modern_PGal_all_callable.png)
 
+Tajima's D was negative and declined very slightly through time at putatively neutral loci (no LD pruning here):
+![D through time neutral](nf-angsd-selection/results/diversity/tajima_historic_vs_modern_PGal_callable_neutral.png)
+
+Same for all SNPs:
+![D through time all](nf-angsd-selection/results/diversity/tajima_historic_vs_modern_PGal_all_callable.png)
+
 ## nf-angsd-selection without 6 outlier individuals
 This was not used for the publication.
 
@@ -309,7 +315,6 @@ Same for all SNPs:
 ![pi through time all](nf-angsd-selection/results_wout6/diversity/pi_historic_vs_modern_PGal_all_callable.png)
 
 Watterson's theta declined through time at putatively neutral loci (no LD pruning here):
-
 ![tW through time neutral](nf-angsd-selection/results_wout6/diversity/tW_historic_vs_modern_PGal_callable_neutral.png)
 
 Same for all SNPs:
