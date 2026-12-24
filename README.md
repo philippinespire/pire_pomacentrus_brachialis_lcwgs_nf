@@ -1,4 +1,6 @@
 # pire_pomacentrus_brachialis_lcwgs_nf
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25597925.svg)](https://doi.org/10.5281/zenodo.25597925)
+
 Nextflow pipelines run on Pba PGal. Start from Jem Baldisimo's work on [pire_pomacentrus_brachialis_lcwgs](https://github.com/philippinespire/pire_pomacentrus_brachialis_lcwgs). 
 
 To accompany the paper:  
